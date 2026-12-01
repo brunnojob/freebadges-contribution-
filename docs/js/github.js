@@ -46,12 +46,28 @@ export function starProgress(repos, login) {
   const stars = best?.stargazers_count ?? 0;
   return {best, stars, next:[16,128,512,4096].find(n=>n>stars) ?? null};
 }
-export function datesPlan(start,end,perDay,today=new Date().toISOString().slice(0,10)) {
-  const valid = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10)===s;
-  if (!valid(start)||!valid(end)||start<'1970-01-01'||start>end||end>today||!Number.isInteger(perDay)||perDay<4500||perDay>6000) throw new Error('INVALID_DATES');
-  const days = Math.round((Date.parse(end)-Date.parse(start))/86400000)+1;
-  if(days*perDay>6000) throw new Error('PLAN_TOO_LARGE');
-  return Array.from({length:days},(_,i)=>new Date(Date.parse(start)+i*86400000).toISOString().slice(0,10)).flatMap(day=>Array.from({length:perDay},(_,i)=>`${day}T${String(Math.floor(i/3600)+12).padStart(2,'0')}:${String(Math.floor(i/60)%60).padStart(2,'0')}:${String(i%60).padStart(2,'0')}Z`));
+export function historyRange(start,end,today=new Date().toISOString().slice(0,10)) {
+  const valid=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+  if(!valid(start)||!valid(end)||start<'1970-01-01'||start>end||end>today)throw new Error('INVALID_DATES');
+  const days=(Date.parse(end)-Date.parse(start))/86400000+1;
+  if(days>6000)throw new Error('PLAN_TOO_LARGE');
+  return {days,minimum:days,suggested:Math.min(days*3,6000)};
+}
+export function datesPlan(start,end,perDay,today=new Date().toISOString().slice(0,10),total) {
+  const {days}=historyRange(start,end,today);
+  if(total===undefined&&(!Number.isInteger(perDay)||perDay<1||perDay>30))throw new Error('INVALID_DATES');
+  const count=total??days*perDay;
+  if(!Number.isSafeInteger(count)||count<days)throw new Error('INVALID_DATES');
+  if(count>6000)throw new Error('PLAN_TOO_LARGE');
+  // Allocate one per day first, then distribute the exact remainder by deterministic weights.
+  const weights=Array.from({length:days},(_,i)=>1+((i*17+Math.floor(i/7)*11)%5));
+  const sum=weights.reduce((a,b)=>a+b,0),remaining=count-days;
+  let cumulative=0,allocated=0;
+  return weights.flatMap((weight,i)=>{
+    cumulative+=weight;
+    const next=Math.floor(remaining*cumulative/sum),n=1+next-allocated;allocated=next;
+    return Array.from({length:n},(_,j)=>new Date(Date.parse(start)+i*86400000+Math.floor((j+1)*86399/(n+1))*1000).toISOString());
+  });
 }
 
 export function randomId(source=crypto) {

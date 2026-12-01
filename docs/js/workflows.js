@@ -1,4 +1,4 @@
-import {repoPath,refPath,randomId} from './github.js?v=3.1.0';
+import {repoPath,refPath,randomId} from './github.js?v=3.2.0';
 export function validEmail(value) {return typeof value==='string'&&value.length<=254&&/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(value);}
 export function pullCount(value=2) {if(!Number.isSafeInteger(value)||value<1)throw new Error('INVALID_PULL_COUNT');return value;}
 export function pairIdentity(coauthor,authorEmail,coauthorEmail,author) {
@@ -39,7 +39,7 @@ export class Workflows {
     const path=`.achievement-studio/${branch.split('/')[1]}.md`;
     const content=`# Achievement Studio workflow record\n\nAutomated GitHub workflow demonstration.\n\nMode: ${coauthor?'co-authored commit':reviewer?'unreviewed pull request':'pull request lifecycle'}\n`;
     const message='docs: record achievement workflow'+(coauthor?`\n\nCo-authored-by: ${coauthor.name?.replace(/[\r\n<>]/g,' ').trim()||coauthor.login} <${coauthor.email||`${coauthor.id}+${coauthor.login}@users.noreply.github.com`}>`:'');
-    const file=await this.api.request(`${p}/contents/${path}`,'PUT',{branch,message,content:btoa(content),...(author?{author}:{})});
+    const file=await this.api.request(`${p}/contents/${path}`,'PUT',{branch,message,content:btoa(unescape(encodeURIComponent(content))),...(author?{author}:{})});
     const sha=file.commit.sha;
     this.record('commit-created',file.commit.html_url,{sha}); this.checkpoint();
     const pr=await this.api.request(`${p}/pulls`,'POST',{title:'docs: record GitHub workflow demonstration',head:branch,base:repo.default_branch,body:'Automated workflow demonstration. This PR adds only a clearly labeled record under `.achievement-studio/`. Badge eligibility is evaluated by GitHub.'});
@@ -80,10 +80,32 @@ export class Workflows {
     }
     throw new Error(rejected?'MERGE_REJECTED':'MERGEABILITY_PENDING');
   }
-  async run(repo,modes,{coauthor,reviewer,author,authorEmail,coauthorEmail,pullRequests=2}={}) {
+  async galaxy(repo,answerUrl) {
+    const match=/^https:\/\/github\.com\/([^/]+\/[^/]+)\/discussions\/(\d+)#discussioncomment-(\d+)$/.exec(answerUrl||'');
+    if(!match||match[1].toLowerCase()!==repo.full_name.toLowerCase())throw new Error('INVALID_ANSWER_URL');
+    const [owner,name]=repo.full_name.split('/');
+    const graphql=async(query,variables)=>{this.checkpoint();const r=await this.api.request('/graphql','POST',{query,variables});if(r.errors?.length||!r.data)throw new Error('DISCUSSION_API_ERROR');return r.data;};
+    let after=null,comment,discussion;
+    do {
+      const data=await graphql(`query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){discussion(number:$number){category{isAnswerable} answer{id} comments(first:100,after:$after){nodes{id url isAnswer viewerCanMarkAsAnswer author{login}} pageInfo{hasNextPage endCursor}}}}}`,{owner,name,number:Number(match[2]),after});
+      discussion=data.repository?.discussion;
+      if(!discussion?.category.isAnswerable)throw new Error('DISCUSSION_NOT_ANSWERABLE');
+      comment=discussion.comments.nodes.find(c=>c.url===answerUrl);
+      after=discussion.comments.pageInfo.hasNextPage?discussion.comments.pageInfo.endCursor:null;
+    }while(!comment&&after);
+    if(!comment)throw new Error('ANSWER_NOT_FOUND');
+    if(comment.isAnswer){this.record('answer-accepted',comment.url,{author:comment.author?.login,alreadyAccepted:true});return;}
+    if(discussion.answer)throw new Error('DISCUSSION_ALREADY_ANSWERED');
+    if(!comment.viewerCanMarkAsAnswer)throw new Error('ANSWER_PERMISSION_REQUIRED');
+    const result=await graphql(`mutation($id:ID!){markDiscussionCommentAsAnswer(input:{id:$id}){discussion{answer{id}}}}`,{id:comment.id});
+    if(result.markDiscussionCommentAsAnswer?.discussion?.answer?.id!==comment.id)throw new Error('ANSWER_NOT_CONFIRMED');
+    this.record('answer-accepted',comment.url,{author:comment.author?.login});
+  }
+  async run(repo,modes,{coauthor,reviewer,author,authorEmail,coauthorEmail,pullRequests=2,answerUrl}={}) {
     const count=pullCount(pullRequests);
     if(modes.includes('pair')&&(authorEmail!==undefined||coauthorEmail!==undefined)){const identity=pairIdentity(coauthor,authorEmail,coauthorEmail,author);author=identity.author;coauthor=identity.coauthor;}
     if(modes.includes('pair') && !coauthor)throw new Error('PAIR_REQUIRED');
+    if(modes.includes('galaxy'))await this.galaxy(repo,answerUrl);
     if(modes.includes('quickdraw'))await this.quickdraw(repo);
     // Pair can also supply the first Pull Shark PR; YOLO can share the same merge.
     const pulls=modes.includes('pullshark')?count:modes.some(m=>m==='pair'||m==='yolo')?1:0;

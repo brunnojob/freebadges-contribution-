@@ -19,7 +19,7 @@ function git(args,cwd,env,input) {
 }
 
 export async function publishHistory(repo,user,plan,token,{record=()=>{}}={}) {
-  const dates=datesPlan(plan.start,plan.end,plan.daily);
+  const dates=datesPlan(plan.start,plan.end,plan.daily,undefined,plan.total);
   const dir=await mkdtemp(join(tmpdir(),'freebadges-history-'));
   const branch=`achievement-studio/history-${randomUUID()}`;
   const email=`${user.id}+${user.login}@users.noreply.github.com`;

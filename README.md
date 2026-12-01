@@ -110,3 +110,11 @@ Tests cover API flows, private-executor validation, token-free dispatch inputs, 
 Original code: [MIT](LICENSE). Free Contributions CLI: [ISC](vendor/free-contributions/LICENSE). Browser crypto dependencies retain their [licenses](docs/vendor/crypto/NOTICE.md). Maintained by [brunnodev.store](https://brunnodev.store).
 
 If this saved you time, a star helps other developers find it.
+
+## Calendar and Discussions update
+
+The integrated calendar accepts a total of up to 6,000 commits across a custom inclusive date range. January through today is the default; the suggestion averages three commits per day, with deterministic variation and at least one per day. Both browser and Actions use the same plan. Synthetic commits remain explicitly labeled; graph colors and badges are not guaranteed.
+
+Galaxy Brain now accepts a user-selected, existing top-level answer in a Q&A Discussion in the selected repository, through GraphQL. The signed-in account must be authorized to accept it; credit belongs to the answer author. It does not fabricate discussions, replace another accepted answer, or guarantee achievement issuance. Use a classic token with Discussions write access.
+
+Pull Shark and Pair regression tests cover custom PR counts, coauthor trailers, squash merges, delayed mergeability, changed heads, and repository protections. These tests simulate API responses; live badge issuance is not verified.
