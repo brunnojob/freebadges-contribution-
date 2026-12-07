@@ -1,0 +1,29 @@
+name: Git Co-author Trailer Audit
+description: Count valid and malformed Git co-author trailers without publishing author identities.
+author: BrunnoDev
+branding:
+  icon: users
+  color: purple
+inputs:
+  limit:
+    description: Maximum number of commits to inspect
+    default: '200'
+outputs:
+  inspected:
+    description: Number of commits read from the checked-out history
+    value: ${{ steps.audit.outputs.inspected }}
+  collaborative-commits:
+    description: Number of commits with valid trailers and substantive file changes
+    value: ${{ steps.audit.outputs.collaborative-commits }}
+  malformed-trailers:
+    description: Number of candidate trailer lines flagged by the repository's auditor
+    value: ${{ steps.audit.outputs.malformed-trailers }}
+runs:
+  using: composite
+  steps:
+    - name: Audit checked-out Git history
+      id: audit
+      shell: bash
+      env:
+        AUDIT_LIMIT: ${{ inputs.limit }}
+      run: ruby "$GITHUB_ACTION_PATH/scripts/audit-action.rb"

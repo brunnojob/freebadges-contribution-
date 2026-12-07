@@ -91,6 +91,19 @@ The online calendar previews and generates explicitly labeled synthetic history,
 
 GitHub graph eligibility depends on the account email, eligible branch/repository and private-contribution visibility. Processing may take up to 24 hours; exact green shades are not guaranteed. The original [Free Contributions](https://github.com/brunnojob/free-contributions) CLI remains under `vendor/free-contributions/` with its ISC license as an optional developer utility.
 
+## Audit co-author trailers in GitHub Actions
+
+The **Git Co-author Trailer Audit** reads the checked-out Git history and reports aggregate counts for inspected commits, collaborative commits and malformed trailers. It needs Ruby and Git on the runner and uses no GitHub API token. Check out enough history for your audit, then add this step with a reviewed commit SHA.
+
+```yaml
+- uses: brunnojob/freebadges-contribution-@<commit-sha>
+  id: trailers
+  with:
+    limit: '100'
+```
+
+Read `steps.trailers.outputs.inspected`, `steps.trailers.outputs.collaborative-commits` and `steps.trailers.outputs.malformed-trailers` in subsequent steps. The Action publishes counts only and makes no changes to Git history or GitHub achievements.
+
 ## Development
 
 Node.js 22+, no npm dependencies to install:
