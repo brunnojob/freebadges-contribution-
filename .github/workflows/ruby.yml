@@ -9,3 +9,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: ruby --version
       - run: ruby test/git_audit_test.rb
+      - uses: ./
+        id: trailers
+        with:
+          limit: '1'
+      - name: Verify audit output
+        env:
+          INSPECTED: ${{ steps.trailers.outputs.inspected }}
+        run: test "$INSPECTED" = 1
